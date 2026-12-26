@@ -157,11 +157,8 @@ impl TileApi {
         }
 
         // Rank
-        let mut ranked: Vec<TileResult> = accepted
-            .iter()
-            .filter(|t| t.score > 0.0)
-            .cloned()
-            .collect();
+        let mut ranked: Vec<TileResult> =
+            accepted.iter().filter(|t| t.score > 0.0).cloned().collect();
         ranked.sort_by(|a, b| {
             b.score
                 .partial_cmp(&a.score)
@@ -253,6 +250,12 @@ impl TileApi {
     }
 }
 
+impl Default for TileApi {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 fn jaccard_words(question: &str, answer: &str, query: &str) -> f64 {
     let q_set: std::collections::HashSet<&str> = query.split_whitespace().collect();
     let t_set: std::collections::HashSet<&str> = question
@@ -266,6 +269,7 @@ fn jaccard_words(question: &str, answer: &str, query: &str) -> f64 {
     inter as f64 / q_set.len().max(t_set.len()) as f64
 }
 
+#[cfg(test)]
 fn tile_in(id: &str, q: &str, a: &str, d: &str, c: f64) -> TileInput {
     TileInput {
         id: id.into(),
@@ -300,7 +304,13 @@ mod tests {
     fn test_rejects_low_confidence() {
         let mut api = TileApi::new();
         let r = api.process(
-            &[tile_in("t1", "Valid question content here", "Valid answer content too", "x", 0.1)],
+            &[tile_in(
+                "t1",
+                "Valid question content here",
+                "Valid answer content too",
+                "x",
+                0.1,
+            )],
             "test",
         );
         assert_eq!(r.rejected.len(), 1);
@@ -312,18 +322,33 @@ mod tests {
     fn test_rejects_short_question() {
         let mut api = TileApi::new();
         let r = api.process(
-            &[tile_in("t1", "Short", "Valid answer content here", "d", 0.9)],
+            &[tile_in(
+                "t1",
+                "Short",
+                "Valid answer content here",
+                "d",
+                0.9,
+            )],
             "test",
         );
         assert_eq!(r.rejected.len(), 1);
-        assert!(r.rejected[0].reasons.iter().any(|s| s == "question too short"));
+        assert!(r.rejected[0]
+            .reasons
+            .iter()
+            .any(|s| s == "question too short"));
     }
 
     #[test]
     fn test_rejects_empty_domain() {
         let mut api = TileApi::new();
         let r = api.process(
-            &[tile_in("t1", "Valid question content here", "Valid answer content too", "", 0.9)],
+            &[tile_in(
+                "t1",
+                "Valid question content here",
+                "Valid answer content too",
+                "",
+                0.9,
+            )],
             "test",
         );
         assert_eq!(r.rejected.len(), 1);
@@ -336,10 +361,16 @@ mod tests {
         let tiles = vec![
             tile_in("t1", "What is flux?", "Bytecode runtime.", "flux", 0.8),
             tile_in("t2", "What is fishing?", "Catching fish.", "fish", 0.9),
-            tile_in("t3", "What is constraint theory?", "Geometric snapping.", "ct", 0.9),
+            tile_in(
+                "t3",
+                "What is constraint theory?",
+                "Geometric snapping.",
+                "ct",
+                0.9,
+            ),
         ];
         let r = api.process(&tiles, "constraint theory geometric");
-        assert!(r.ranked.len() >= 1);
+        assert!(!r.ranked.is_empty());
         assert_eq!(r.ranked[0].id, "t3");
         assert_eq!(r.ranked[0].rank, 1);
     }
@@ -348,7 +379,13 @@ mod tests {
     fn test_keyword_gating_no_match() {
         let mut api = TileApi::new();
         let r = api.process(
-            &[tile_in("t1", "What is quantum computing?", "Qubits and superposition states.", "physics", 0.9)],
+            &[tile_in(
+                "t1",
+                "What is quantum computing?",
+                "Qubits and superposition states.",
+                "physics",
+                0.9,
+            )],
             "fishing boats ocean",
         );
         assert_eq!(r.ranked.len(), 0);
@@ -361,11 +398,23 @@ mod tests {
     fn test_search_returns_relevant() {
         let mut api = TileApi::new();
         api.process(
-            &[tile_in("t1", "What is deadband?", "P0 P1 P2 priority protocol.", "deadband", 0.9)],
+            &[tile_in(
+                "t1",
+                "What is deadband?",
+                "P0 P1 P2 priority protocol.",
+                "deadband",
+                0.9,
+            )],
             "test",
         );
         api.process(
-            &[tile_in("t2", "What is flux?", "Bytecode runtime engine.", "flux", 0.8)],
+            &[tile_in(
+                "t2",
+                "What is flux?",
+                "Bytecode runtime engine.",
+                "flux",
+                0.8,
+            )],
             "test",
         );
         let r = api.search("deadband protocol priority", 10);
@@ -377,7 +426,13 @@ mod tests {
     fn test_stats_accumulate_across_calls() {
         let mut api = TileApi::new();
         api.process(
-            &[tile_in("t1", "Valid question content here", "Valid answer content too", "plato", 0.9)],
+            &[tile_in(
+                "t1",
+                "Valid question content here",
+                "Valid answer content too",
+                "plato",
+                0.9,
+            )],
             "test",
         );
         api.process(&[tile_in("t2", "Short", "Short", "", 0.1)], "test");
@@ -428,8 +483,20 @@ mod tests {
         let mut api = TileApi::new();
         api.process(
             &[
-                tile_in("t1", "Valid question content here", "Valid answer content too", "d", 0.9),
-                tile_in("t2", "Valid question content here", "Valid answer content too", "d", 0.9),
+                tile_in(
+                    "t1",
+                    "Valid question content here",
+                    "Valid answer content too",
+                    "d",
+                    0.9,
+                ),
+                tile_in(
+                    "t2",
+                    "Valid question content here",
+                    "Valid answer content too",
+                    "d",
+                    0.9,
+                ),
                 tile_in("t3", "Short", "Short", "", 0.1),
             ],
             "test",
@@ -448,8 +515,20 @@ mod tests {
         };
         let mut api = TileApi::with_config(cfg);
         let tiles = vec![
-            tile_in("t1", "Valid question content here", "Valid answer content too", "d", 0.9),
-            tile_in("t2", "Valid question content here", "Valid answer content too", "d", 0.7),
+            tile_in(
+                "t1",
+                "Valid question content here",
+                "Valid answer content too",
+                "d",
+                0.9,
+            ),
+            tile_in(
+                "t2",
+                "Valid question content here",
+                "Valid answer content too",
+                "d",
+                0.7,
+            ),
         ];
         let r = api.process(&tiles, "test");
         assert_eq!(r.accepted.len(), 1);
@@ -468,7 +547,13 @@ mod tests {
         let mut api = TileApi::new();
         assert_eq!(api.len(), 0);
         api.process(
-            &[tile_in("t1", "Valid question content here", "Valid answer content too", "d", 0.9)],
+            &[tile_in(
+                "t1",
+                "Valid question content here",
+                "Valid answer content too",
+                "d",
+                0.9,
+            )],
             "test",
         );
         assert_eq!(api.len(), 1);
